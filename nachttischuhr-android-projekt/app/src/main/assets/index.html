@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="Nachttischuhr" />
+  <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23000000'/%3E%3Ccircle cx='256' cy='256' r='165' fill='none' stroke='%23cc2929' stroke-width='22'/%3E%3Cpath d='M256 155v101l68 42' fill='none' stroke='%23f8fafc' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23000000'/%3E%3Ccircle cx='256' cy='256' r='165' fill='none' stroke='%23cc2929' stroke-width='22'/%3E%3Cpath d='M256 155v101l68 42' fill='none' stroke='%23f8fafc' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>Nachttischuhr &amp; Wecker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap');
+
+    :root {
+      --idle-primary: #c8ccd2;
+      --idle-secondary: #686d75;
+      --idle-muted: #34383e;
+      --screen-dim: 1;
+    }
+
+    body.night-mode {
+      --idle-primary: #cc2929;
+      --idle-secondary: #7d1919;
+      --idle-muted: #3f0c0c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+      opacity: var(--screen-dim);
+      transition: opacity 0.4s ease;
+    }
+
+    /* ==================== ATMOSPHERIC WEATHER BACKDROP (Active only in Dashboard Mode) ==================== */
+    #weather-backdrop {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), background 1s ease;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    #stage.dashboard-open #weather-backdrop {
+      opacity: 1;
+    }
+
+    #weather-backdrop.wx-clear {
+      background: radial-gradient(ellipse 78% 58% at 44% 0%, #444038 0%, #1f1e1c 45%, #000000 88%);
+    }
+
+    #weather-backdrop.wx-cloudy {
+      background: radial-gradient(ellipse 80% 58% at 44% 0%, #3e3e42 0%, #1c1c1e 45%, #000000 88%);
+    }
+
+    #weather-backdrop.wx-rain {
+      background: radial-gradient(ellipse 78% 55% at 46% 0%, #32363c 0%, #16181b 45%, #000000 88%);
+    }
+
+    #weather-backdrop.wx-storm {
+      background: radial-gradient(ellipse 75% 50% at 46% 0%, #27272c 0%, #121215 45%, #000000 88%);
+    }
+
+    #weather-backdrop.wx-snow {
+      background: radial-gradient(ellipse 80% 58% at 44% 0%, #46484d 0%, #1e2024 45%, #000000 88%);
+    }
+
+    #weather-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* ==================== MORPHING CLOCK (Smooth Center -> Top-Left) ==================== */
+    #morph-clock {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(1);
+      transform-origin: center center;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      transition:
+        left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #stage.dashboard-open #morph-clock {
+      left: 26%;
+      top: 47%;
+      transform: translate(-50%, -50%) scale(0.84);
+      align-items: center;
+    }
+
+    @media (max-width: 639px) {
+      #stage.dashboard-open #morph-clock {
+        left: 50%;
+        top: 19%;
+        transform: translate(-50%, -50%) scale(0.62);
+      }
+    }
+
+    /* Reorder date ABOVE digits when dashboard is open (like image_9ba2a1.jpg) */
+    #stage.dashboard-open #clock-meta {
+      order: -1;
+      margin-top: 0;
+      margin-bottom: 0.4rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: clamp(0.85rem, 1.8vw, 1.15rem);
+      color: #d4d4d8;
+    }
+
+    #stage.dashboard-open #idle-alarm-pill,
+    #stage.dashboard-open #idle-cam-pill,
+    #stage.dashboard-open #clock-seconds {
+      display: none;
+    }
+
+    #clock-digits-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      justify-content: center;
+      white-space: nowrap;
+      transition: transform 2s ease-in-out;
+    }
+
+    #clock-time {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      white-space: nowrap;
+      font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: clamp(3.6rem, 18vw, 11.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 0.92;
+      color: var(--idle-primary);
+      text-shadow: 0 0 28px rgba(210, 218, 230, 0.14);
+      transition: color 0.8s ease, text-shadow 0.8s ease;
+    }
+
+    body.night-mode #clock-time {
+      text-shadow: 0 0 32px rgba(204, 41, 41, 0.28);
+    }
+
+    .clock-colon {
+      display: inline-block;
+      margin: 0 0.04em;
+      transform: translateY(-0.06em);
+      opacity: 0.85;
+      animation: colonBreath 2s ease-in-out infinite;
+    }
+
+    @keyframes colonBreath {
+      0%, 100% { opacity: 0.88; }
+      50% { opacity: 0.35; }
+    }
+
+    #clock-seconds {
+      font-family: 'Outfit', 'Inter', sans-serif;
+      font-size: clamp(1.4rem, 4.2vw, 2.6rem);
+      font-weight: 600;
+      margin-left: 0.45rem;
+      color: var(--idle-secondary);
+      transition: color 0.8s ease;
+    }
+
+    /* In dashboard mode, clock switches to crisp full-color white */
+    #stage.dashboard-open #clock-time {
+      color: #f8fafc;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.35);
+    }
+    #stage.dashboard-open #clock-seconds {
+      color: #cbd5e1;
+    }
+
+    #clock-meta {
+      margin-top: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: clamp(0.85rem, 2.2vw, 1.15rem);
+      font-weight: 400;
+      color: var(--idle-secondary);
+      white-space: nowrap;
+      transition: color 0.8s ease, opacity 0.4s ease;
+    }
+
+    #stage.dashboard-open #clock-meta {
+      color: #cbd5e1;
+      font-size: clamp(1.1rem, 2.8vw, 1.5rem);
+    }
+
+    /* Idle Tap Catcher & Hint */
+    #idle-tap-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      cursor: pointer;
+    }
+
+    #stage.dashboard-open #idle-tap-layer {
+      pointer-events: none;
+    }
+
+    #idle-hint {
+      position: absolute;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--idle-muted);
+      transition: opacity 0.35s ease, color 0.8s ease;
+      white-space: nowrap;
+    }
+
+    #stage.dashboard-open #idle-hint {
+      opacity: 0;
+    }
+
+    /* Deep-Night Sleep Blackout (00:00 - 05:00) */
+    #stage.sleep-blackout #morph-clock,
+    #stage.sleep-blackout #idle-hint {
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    /* ==================== FULL-COLOR SINGLE-SCREEN DASHBOARD ==================== */
+    #dashboard-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 14;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(1rem, 2.8vh, 2rem) clamp(1.1rem, 3.2vw, 2.5rem);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.45s ease 0.1s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+      overflow: hidden;
+    }
+
+    #stage.dashboard-open #dashboard-layer {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .glass-card {
+      position: relative;
+      background: rgba(28, 28, 30, 0.72);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 1.55rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .glass-card-interactive:hover {
+      background: rgba(40, 40, 44, 0.8);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .glass-card-interactive:active {
+      transform: scale(0.98);
+    }
+
+    .display-num {
+      font-family: 'Outfit', 'Inter', sans-serif;
+    }
+
+    .icon-btn {
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 9999px;
+      background: rgba(44, 44, 48, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.82);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.12s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(64, 64, 70, 0.85);
+    }
+
+    .alarm-pill-btn {
+      background: rgba(26, 26, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+      padding: 0.55rem 1.25rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: #f4f4f5;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.12s;
+    }
+
+    .alarm-pill-btn:hover {
+      background: rgba(40, 40, 44, 0.9);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .alarm-pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Countdown bar at very top */
+    #countdown-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 25;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    #stage.dashboard-open #countdown-track {
+      opacity: 1;
+    }
+
+    #countdown-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #9ca3af, #f3f4f6);
+      transition: width 0.3s linear;
+    }
+
+    /* ==================== iOS-STYLE SETTINGS & ALARM MODAL ==================== */
+    #settings-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.75rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #settings-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #settings-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #141519;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 1.5rem;
+      color: #f8fafc;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      transform: translateY(18px) scale(0.97);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #settings-modal.open #settings-sheet {
+      transform: translateY(0) scale(1);
+    }
+
+    /* Apple iOS Wheel Picker */
+    .ios-picker-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 168px;
+      background: #0d0e12;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ios-picker-highlight {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 50%;
+      height: 42px;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 0.6rem;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .ios-picker-fade-top,
+    .ios-picker-fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 54px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .ios-picker-fade-top {
+      top: 0;
+      background: linear-gradient(to bottom, #0d0e12 10%, rgba(13, 14, 18, 0) 100%);
+    }
+
+    .ios-picker-fade-bottom {
+      bottom: 0;
+      background: linear-gradient(to top, #0d0e12 10%, rgba(13, 14, 18, 0) 100%);
+    }
+
+    .ios-wheel {
+      height: 168px;
+      width: 76px;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding: 63px 0;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .ios-wheel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ios-wheel-item {
+      height: 42px;
+      line-height: 42px;
+      font-size: 1.65rem;
+      font-weight: 400;
+      color: #64748b;
+      scroll-snap-align: center;
+      cursor: pointer;
+      transition: color 0.15s, transform 0.15s;
+    }
+
+    .ios-wheel-item.selected {
+      color: #ffffff;
+      font-weight: 500;
+      transform: scale(1.08);
+    }
+
+    /* iOS Toggle Switch */
+    .ios-switch {
+      position: relative;
+      width: 50px;
+      height: 28px;
+      background: #334155;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.25s;
+      flex-shrink: 0;
+    }
+
+    .ios-switch.on {
+      background: #22c55e;
+    }
+
+    .ios-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .ios-switch.on::after {
+      transform: translateX(22px);
+    }
+
+    /* Alarm Ringing Screen */
+    #alarm-ring-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at center, #3b0d0c 0%, #090303 75%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      text-align: center;
+      color: #fff;
+    }
+
+    #alarm-ring-overlay.ringing {
+      display: flex;
+      animation: ringGlow 1.6s infinite ease-in-out;
+    }
+
+    @keyframes ringGlow {
+      0%, 100% { filter: brightness(0.9); }
+      50% { filter: brightness(1.25); }
+    }
+  </style>
+</head>
+<body>
+  <video id="cam-video" playsinline muted autoplay style="display:none;"></video>
+  <canvas id="cam-canvas" width="48" height="36" style="display:none;"></canvas>
+
+  <div id="stage">
+    <!-- Top 30s Auto-Return Bar -->
+    <div id="countdown-track">
+      <div id="countdown-fill"></div>
+    </div>
+
+    <!-- Animated Full-Color Weather Canvas Backdrop -->
+    <div id="weather-backdrop" class="wx-cloudy">
+      <canvas id="weather-fx-canvas"></canvas>
+    </div>
+
+    <!-- Tap Layer for Idle -> Dashboard -->
+    <div id="idle-tap-layer" title="Tippen für Wetter, Termine &amp; Einstellungen"></div>
+
+    <!-- Morphing Clock (Glides from Center -> Top-Left) -->
+    <div id="morph-clock">
+      <div id="clock-digits-row">
+        <span id="clock-time" class="tabular-nums">00:00</span>
+        <span id="clock-seconds" class="tabular-nums">00</span>
+      </div>
+      <div id="clock-meta">
+        <span id="clock-date">Dienstag, 24. Nov</span>
+        <span id="idle-alarm-pill" class="hidden inline-flex items-center gap-1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+          <span id="idle-alarm-text">07:00</span>
+        </span>
+        <span id="idle-cam-pill" class="inline-flex items-center gap-1.5 text-xs opacity-75">
+          <span id="cam-dot" class="w-2 h-2 rounded-full bg-current"></span>
+          <span id="cam-pill-label">Kamera-Auto</span>
+        </span>
+      </div>
+    </div>
+
+    <div id="idle-hint">Tippen für Dashboard</div>
+
+    <!-- ==================== SINGLE-SCREEN DASHBOARD (APPLE STANDBY SPLIT) ==================== -->
+    <div id="dashboard-layer">
+      <!-- Top-Right Corner Controls -->
+      <div class="absolute top-3 right-3 sm:top-4 sm:right-5 flex items-center gap-2 z-20">
+        <span id="dash-countdown-label" class="text-xs text-zinc-400 tabular-nums mr-0.5">30s</span>
+        <button id="btn-fullscreen" class="icon-btn" type="button" title="Vollbild">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" type="button" title="Wecker &amp; Einstellungen">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button id="btn-close-dash" class="icon-btn" type="button" title="Zurück zur Nachtuhr">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Main 2-Column Split -->
+      <div class="flex-1 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full max-w-5xl mx-auto pt-10 sm:pt-4">
+
+        <!-- Left Half: Reserved for Morphing Clock + Alarm Pill underneath -->
+        <div class="w-full sm:w-[48%] flex flex-col items-center justify-end sm:justify-center h-36 sm:h-full relative">
+          <div class="mt-auto sm:mt-48">
+            <button id="card-alarm-quick" type="button" class="alarm-pill-btn">
+              <span id="dash-alarm-dot" class="hidden"></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+              <span>Wecker: <strong id="dash-alarm-time" class="font-semibold text-white tabular-nums">Aus</strong></span>
+              <span id="dash-alarm-repeat" class="hidden"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Half: Wide Weather Card on Top + 2 Equal Cards Below -->
+        <div class="w-full sm:w-[50%] flex flex-col gap-3.5 justify-center">
+          <!-- Wide Weather Card -->
+          <div class="glass-card px-5 py-5 sm:px-6 sm:py-6 flex items-center justify-between gap-4">
+            <div id="dash-weather-icon" class="flex-shrink-0"></div>
+            <div id="dash-weather-temp" class="display-num text-5xl sm:text-6xl font-semibold text-white tabular-nums leading-none tracking-tight">--°</div>
+            <div class="min-w-0 text-left">
+              <div id="dash-weather-desc" class="text-sm sm:text-base font-medium text-white truncate">Lade Wetter…</div>
+              <div id="dash-weather-minmax" class="text-xs sm:text-sm text-zinc-400 tabular-nums mt-0.5">H: --° T: --°</div>
+              <div id="dash-weather-wind" class="text-xs sm:text-sm text-zinc-400 tabular-nums">Wind -- km/h</div>
+              <div id="dash-weather-city" class="text-[11px] text-zinc-500 truncate mt-0.5">Berlin</div>
+            </div>
+          </div>
+
+          <!-- Bottom 2 Square-ish Cards -->
+          <div class="grid grid-cols-2 gap-3.5">
+            <!-- Card 1: HEUTE & KW -->
+            <div class="glass-card p-4 sm:p-5 flex flex-col justify-between min-h-[126px] sm:min-h-[144px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#e05248]">Heute</span>
+                <span id="dash-kw" class="text-xs text-zinc-400 tabular-nums">KW --</span>
+                <span id="dash-cal-weekday" class="hidden"></span>
+                <span id="dash-cal-day" class="hidden"></span>
+              </div>
+              <div id="dash-events-preview" class="mt-3 space-y-1 text-xs sm:text-sm text-zinc-300">
+                <div class="text-zinc-400">Keine Termine heute</div>
+              </div>
+            </div>
+
+            <!-- Card 2: RAUMLICHT & AKKU -->
+            <div class="glass-card p-4 sm:p-5 flex flex-col justify-between min-h-[126px] sm:min-h-[144px]">
+              <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Raumlicht &amp; Akku</div>
+              <div class="flex items-end justify-between gap-2 mt-3">
+                <div class="min-w-0">
+                  <div id="dash-sensor-status" class="text-sm sm:text-base font-semibold text-white truncate">Prüft…</div>
+                  <div id="dash-battery-status" class="text-xs text-zinc-400 tabular-nums mt-0.5">Akku: --</div>
+                </div>
+                <button id="btn-cam-activate-quick" type="button" class="px-3 py-1.5 rounded-full bg-zinc-700/80 hover:bg-zinc-600/90 text-white text-xs font-medium border-0 cursor-pointer transition flex-shrink-0">
+                  Sensor
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ==================== iOS-STYLE SETTINGS & ALARM MODAL ==================== -->
+    <div id="settings-modal" aria-hidden="true">
+      <div id="settings-sheet" class="p-5 space-y-5">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <h2 class="text-lg font-semibold tracking-tight">Wecker &amp; Einstellungen</h2>
+          <button id="btn-close-settings" type="button" class="text-sm font-medium text-sky-400 hover:text-sky-300 cursor-pointer bg-transparent border-0">Fertig</button>
+        </div>
+
+        <!-- 1. iOS-Style Alarm Section -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">Wecker aktivieren</div>
+              <div id="modal-alarm-sub" class="text-xs text-slate-400">Sanftes Aufwachen</div>
+            </div>
+            <div id="alarm-switch" class="ios-switch" role="switch" aria-checked="false" tabindex="0"></div>
+          </div>
+
+          <!-- Apple-style Dual Wheel Picker -->
+          <div class="ios-picker-wrap">
+            <div class="ios-picker-highlight"></div>
+            <div class="ios-picker-fade-top"></div>
+            <div class="ios-picker-fade-bottom"></div>
+            <div id="wheel-hours" class="ios-wheel tabular-nums" aria-label="Stunden"></div>
+            <div class="text-2xl font-light text-white/70 px-1 z-10">:</div>
+            <div id="wheel-minutes" class="ios-wheel tabular-nums" aria-label="Minuten"></div>
+          </div>
+
+          <!-- Repeat + Tone + Volume -->
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-[#0d0e12] p-2.5 rounded-xl border border-white/10">
+              <label class="block text-slate-400 mb-1">Wiederholung</label>
+              <select id="alarm-repeat-select" class="w-full bg-transparent text-white font-medium outline-none cursor-pointer">
+                <option value="daily" class="bg-slate-900">Immer (Täglich)</option>
+                <option value="once" class="bg-slate-900">Nur einmal</option>
+              </select>
+            </div>
+            <div class="bg-[#0d0e12] p-2.5 rounded-xl border border-white/10">
+              <label class="block text-slate-400 mb-1">Klingelton</label>
+              <select id="alarm-tone-select" class="w-full bg-transparent text-white font-medium outline-none cursor-pointer">
+                <option value="chime" class="bg-slate-900">Glockenspiel</option>
+                <option value="sunrise" class="bg-slate-900">Morgenlicht</option>
+                <option value="pulse" class="bg-slate-900">Klassisch Sanft</option>
+                <option value="birds" class="bg-slate-900">Vogelgezwitscher</option>
+                <option value="custom" class="bg-slate-900">Eigener Klingelton</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Custom Ringtone Upload -->
+          <div class="bg-[#0d0e12] p-2.5 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+            <input id="custom-tone-input" type="file" accept="audio/*" class="hidden" />
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] text-slate-400">Eigener Klingelton (MP3, WAV, OGG)</div>
+              <div id="custom-tone-name" class="text-xs text-slate-200 truncate">Keine Datei gewählt</div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button id="btn-upload-tone" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-medium border border-amber-500/30 cursor-pointer">Hochladen</button>
+              <button id="btn-clear-tone" type="button" class="hidden px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs border-0 cursor-pointer" title="Entfernen">×</button>
+            </div>
+          </div>
+
+          <div class="bg-[#0d0e12] p-3 rounded-xl border border-white/10 flex items-center gap-3">
+            <span class="text-xs text-slate-400 whitespace-nowrap">Lautstärke</span>
+            <input id="alarm-volume-slider" type="range" min="10" max="100" value="65" class="flex-1 accent-amber-400 cursor-pointer" />
+            <span id="alarm-volume-val" class="text-xs tabular-nums w-9 text-right">65%</span>
+            <button id="btn-test-tone" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium cursor-pointer border-0 text-white">Test</button>
+          </div>
+        </section>
+
+        <!-- 2. Camera Light Sensor -->
+        <section class="space-y-2.5 border-t border-white/10 pt-4">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium">Kamera-Lichtsensor</span>
+            <span id="modal-lux-readout" class="text-xs text-sky-400 tabular-nums">Helligkeit: -- / 255</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button type="button" class="mode-pill py-2 rounded-xl border border-white/10 bg-[#0d0e12] text-slate-300 cursor-pointer" data-mode="camera">Kamera-Auto</button>
+            <button type="button" class="mode-pill py-2 rounded-xl border border-white/10 bg-[#0d0e12] text-slate-300 cursor-pointer" data-mode="day">Immer Grau</button>
+            <button type="button" class="mode-pill py-2 rounded-xl border border-white/10 bg-[#0d0e12] text-slate-300 cursor-pointer" data-mode="night">Immer Rot</button>
+          </div>
+
+          <div class="bg-[#0d0e12] p-3 rounded-xl border border-white/10 space-y-2">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Dunkel-Schwelle (darunter = Rot)</span>
+              <span id="threshold-val" class="text-white tabular-nums">40</span>
+            </div>
+            <input id="threshold-slider" type="range" min="10" max="140" value="40" class="w-full accent-sky-400 cursor-pointer" />
+            <div class="flex items-center justify-between pt-1">
+              <button id="btn-start-cam" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-medium border border-sky-500/30 cursor-pointer">Kamera aktivieren</button>
+              <button id="btn-wakelock" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-slate-200 text-xs font-medium border-0 cursor-pointer">Wachhalten: <span id="wakelock-label">Auto</span></button>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-white/10 mt-2">
+              <div>
+                <div class="text-xs text-slate-200 font-medium">Nacht-Ruhe (00:00–05:00)</div>
+                <div class="text-[11px] text-slate-400">Schwarzbild (Wecker &amp; 05:00-Start bleiben aktiv) • 1× Uhr • 2× Dashboard</div>
+              </div>
+              <div id="nightsleep-switch" class="ios-switch on" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+            <div class="flex justify-end pt-1">
+              <button id="btn-test-nightsleep" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] text-slate-300 border-0 cursor-pointer">Nacht-Ruhe jetzt testen</button>
+            </div>
+          </div>
+
+          <div class="bg-[#0d0e12] p-3 rounded-xl border border-white/10 flex items-center gap-3">
+            <span class="text-xs text-slate-400 whitespace-nowrap">Nacht-Dimmer</span>
+            <input id="dimmer-slider" type="range" min="25" max="100" value="100" class="flex-1 accent-red-400 cursor-pointer" />
+            <span id="dimmer-val" class="text-xs tabular-nums w-9 text-right">100%</span>
+          </div>
+        </section>
+
+        <!-- 3. Weather Location & Quick Event -->
+        <section class="space-y-2.5 border-t border-white/10 pt-4">
+          <div class="text-sm font-medium">Wetter &amp; Termine</div>
+          <div class="flex gap-2">
+            <input id="city-input" type="text" placeholder="Stadt (z. B. Berlin, München)" class="flex-1 bg-[#0d0e12] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            <button id="btn-city-save" type="button" class="px-3 py-2 rounded-xl bg-sky-500/25 text-sky-200 text-xs font-medium border-0 cursor-pointer">Setzen</button>
+            <button id="btn-city-gps" type="button" class="px-3 py-2 rounded-xl bg-white/10 text-white text-xs font-medium border-0 cursor-pointer">GPS</button>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+            <span>Wetter-Effekt Vorschau:</span>
+            <div class="flex gap-1">
+              <button type="button" class="wx-test-btn px-2 py-1 rounded bg-white/10 text-white border-0 cursor-pointer" data-wx="clear">Sonne</button>
+              <button type="button" class="wx-test-btn px-2 py-1 rounded bg-white/10 text-white border-0 cursor-pointer" data-wx="cloudy">Wolken</button>
+              <button type="button" class="wx-test-btn px-2 py-1 rounded bg-white/10 text-white border-0 cursor-pointer" data-wx="rain">Regen</button>
+              <button type="button" class="wx-test-btn px-2 py-1 rounded bg-white/10 text-white border-0 cursor-pointer" data-wx="snow">Schnee</button>
+            </div>
+          </div>
+
+          <form id="event-form" class="flex gap-2 pt-1">
+            <input id="event-time" type="time" value="09:00" class="w-24 bg-[#0d0e12] border border-white/10 rounded-xl px-2 py-2 text-xs text-white outline-none" />
+            <input id="event-title" type="text" placeholder="Neuer Termin…" class="flex-1 bg-[#0d0e12] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-500/25 text-emerald-200 text-xs font-medium border-0 cursor-pointer">+</button>
+          </form>
+          <ul id="modal-events-list" class="space-y-1 text-xs max-h-24 overflow-y-auto"></ul>
+        </section>
+
+        <!-- 4. Android Vollbild-App (PWA) -->
+        <section class="space-y-2 border-t border-white/10 pt-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-medium">Als Android Vollbild-App nutzen</div>
+              <div id="pwa-status-hint" class="text-[11px] text-slate-400">In Chrome: Menü (⋮) → „Zum Startbildschirm hinzufügen“</div>
+            </div>
+            <button id="btn-install-pwa" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/25 text-sky-200 text-xs font-medium border border-sky-400/30 cursor-pointer whitespace-nowrap">App / Vollbild</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== ALARM RINGING OVERLAY ==================== -->
+    <div id="alarm-ring-overlay" role="alertdialog" aria-modal="true">
+      <div class="text-xs uppercase tracking-[0.25em] text-amber-300/80 mb-2">Guten Morgen</div>
+      <div id="ring-time" class="text-7xl font-bold tabular-nums mb-8" style="font-family:'Outfit','Inter',sans-serif;">07:00</div>
+      <div class="flex flex-wrap gap-4 justify-center">
+        <button id="btn-snooze" type="button" class="px-6 py-3 rounded-2xl bg-white/10 border border-white/20 text-white text-base cursor-pointer">Schlummern (5 Min.)</button>
+        <button id="btn-stop-alarm" type="button" class="px-8 py-3 rounded-2xl bg-amber-500 text-slate-950 font-semibold text-base border-0 cursor-pointer">Ausschalten</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-xs bg-slate-900/95 border border-white/15 text-white opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      function load(key, fallback) {
+        try {
+          const v = localStorage.getItem('nuhr_' + key);
+          return v ? JSON.parse(v) : fallback;
+        } catch (e) { return fallback; }
+      }
+      function save(key, val) {
+        try { localStorage.setItem('nuhr_' + key, JSON.stringify(val)); } catch (e) {}
+      }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+      }
+
+      // -------------------- State --------------------
+      const state = {
+        mode: load('mode', 'camera'), // 'camera' | 'day' | 'night'
+        threshold: load('threshold', 40),
+        dimmer: load('dimmer', 100),
+        isNight: false, // Default to bright/gray until camera proves it's dark!
+        camActive: false,
+        camStream: null,
+        lastLux: null,
+        dashboardOpen: false,
+        settingsOpen: false,
+        countdown: 30,
+        alarmEnabled: load('alarmEnabled', false),
+        alarmHour: load('alarmHour', 7),
+        alarmMinute: load('alarmMinute', 0),
+        alarmRepeat: load('alarmRepeat', 'daily'),
+        alarmTone: load('alarmTone', 'chime'),
+        alarmVolume: load('alarmVolume', 65),
+        alarmRinging: false,
+        alarmTriggeredKey: null,
+        snoozeUntil: null,
+        city: load('city', 'Berlin'),
+        coords: load('coords', { lat: 52.52, lon: 13.405 }),
+        weather: load('weather', null),
+        wxType: 'cloudy',
+        events: load('events', []),
+        wakeLock: null,
+        customToneName: load('customToneName', ''),
+        customToneUrl: null,
+        deferredInstallPrompt: null,
+        autoWakeEnabled: load('autoWakeEnabled', true),
+        nightSleepEnabled: load('nightSleepEnabled', true),
+        sleepState: 'awake', // 'awake' | 'blackout' | 'peek'
+        testSleepMode: false
+      };
+
+
+      // -------------------- Native Android App Bridge --------------------
+      const hasAndroid = typeof window.AndroidBridge !== 'undefined';
+
+      function syncAndroidAlarm() {
+        if (!hasAndroid) return;
+        try {
+          if (state.alarmEnabled) {
+            window.AndroidBridge.scheduleAlarm(state.alarmHour, state.alarmMinute, state.alarmRepeat === 'daily');
+          } else {
+            window.AndroidBridge.cancelAlarm();
+          }
+        } catch (e) {}
+      }
+
+      function syncAndroidFiveAmWake() {
+        if (!hasAndroid) return;
+        try {
+          if (state.nightSleepEnabled) {
+            window.AndroidBridge.scheduleWakeAt(5, 0);
+          } else {
+            window.AndroidBridge.cancelWake();
+          }
+        } catch (e) {}
+      }
+
+      // Exposed for native Android receiver when screen wakes at 05:00 or on alarm
+      window.onAndroidWakeUp = function(reason) {
+        if (reason === 'alarm') {
+          const now = new Date();
+          triggerAlarm(pad(now.getHours()) + ':' + pad(now.getMinutes()));
+        } else {
+          exitSleepMode();
+        }
+      };
+
+      const stage = document.getElementById('stage');
+      const camVideo = document.getElementById('cam-video');
+      const camCanvas = document.getElementById('cam-canvas');
+      const camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+
+      // -------------------- Theme & Camera Brightness --------------------
+      function applyColorTheme() {
+        document.body.classList.toggle('night-mode', state.isNight);
+        document.documentElement.style.setProperty('--screen-dim', (state.dimmer / 100).toFixed(2));
+
+        const pillLabel = document.getElementById('cam-pill-label');
+        const dashStatus = document.getElementById('dash-sensor-status');
+        if (state.mode === 'day') {
+          pillLabel.textContent = 'Tag (Grau)';
+          dashStatus.textContent = 'Manuell: Hell (Grau)';
+        } else if (state.mode === 'night') {
+          pillLabel.textContent = 'Nacht (Rot)';
+          dashStatus.textContent = 'Manuell: Dunkel (Rot)';
+        } else if (state.camActive) {
+          pillLabel.textContent = state.isNight ? 'Kamera: Dunkel' : 'Kamera: Hell';
+          dashStatus.textContent = `${state.isNight ? 'Dunkel' : 'Hell'} · ${state.lastLux ?? '--'}`;
+        } else {
+          pillLabel.textContent = 'Kamera antippen';
+          dashStatus.textContent = 'Kamera nicht aktiv';
+        }
+
+        document.querySelectorAll('.mode-pill').forEach((b) => {
+          const active = b.dataset.mode === state.mode;
+          b.style.borderColor = active ? '#38bdf8' : 'rgba(255,255,255,0.1)';
+          b.style.background = active ? 'rgba(56,189,248,0.18)' : '#0d0e12';
+          b.style.color = active ? '#ffffff' : '#94a3b8';
+        });
+      }
+
+      function evaluateBrightness() {
+        if (state.mode === 'day') {
+          state.isNight = false;
+        } else if (state.mode === 'night') {
+          state.isNight = true;
+        } else if (state.mode === 'camera' && state.camActive && state.lastLux !== null) {
+          // Strict camera measurement with +-4 hysteresis
+          if (state.isNight && state.lastLux > state.threshold + 4) {
+            state.isNight = false;
+          } else if (!state.isNight && state.lastLux < state.threshold - 4) {
+            state.isNight = true;
+          }
+        } else {
+          // Never falsely force red in a bright room if camera isn't active yet
+          state.isNight = false;
+        }
+        applyColorTheme();
+      }
+
+      let camTimer = null;
+      function stopCamera() {
+        if (camTimer) { clearInterval(camTimer); camTimer = null; }
+        if (state.camStream) {
+          state.camStream.getTracks().forEach((t) => t.stop());
+          state.camStream = null;
+        }
+        state.camActive = false;
+        evaluateBrightness();
+      }
+
+      function sampleCamera() {
+        if (!state.camActive || camVideo.readyState < 2) return;
+        try {
+          camCtx.drawImage(camVideo, 0, 0, camCanvas.width, camCanvas.height);
+          const data = camCtx.getImageData(0, 0, camCanvas.width, camCanvas.height).data;
+          let sum = 0;
+          const count = data.length / 4;
+          for (let i = 0; i < data.length; i += 4) {
+            sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          }
+          const avg = Math.round(sum / count);
+          state.lastLux = avg;
+          document.getElementById('modal-lux-readout').textContent = `Helligkeit: ${avg} / 255`;
+          evaluateBrightness();
+        } catch (e) {}
+      }
+
+      async function startCamera(silent = false) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (!silent) showToast('Kamera braucht HTTPS (z. B. Netlify Drop) oder localhost');
+          return;
+        }
+        // If camera is already active and healthy, don't tear down or re-prompt
+        if (state.camActive && state.camStream && state.camStream.active) {
+          sampleCamera();
+          if (!silent) showToast('Kamera-Sensor läuft bereits (' + (state.lastLux ?? '--') + '/255)');
+          return;
+        }
+        try {
+          stopCamera();
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'user', width: { ideal: 160 }, height: { ideal: 120 } },
+              audio: false
+            });
+          } catch (firstErr) {
+            if (firstErr && (firstErr.name === 'OverconstrainedError' || firstErr.name === 'ConstraintNotSatisfiedError')) {
+              stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            } else {
+              throw firstErr;
+            }
+          }
+          state.camStream = stream;
+          camVideo.srcObject = stream;
+          await camVideo.play();
+          state.camActive = true;
+          setTimeout(sampleCamera, 300);
+          camTimer = setInterval(sampleCamera, 3000);
+          evaluateBrightness();
+          if (!silent) showToast('Kamera-Lichtsensor aktiv');
+        } catch (err) {
+          state.camActive = false;
+          evaluateBrightness();
+          if (!silent) {
+            const name = err && err.name ? err.name : '';
+            if (name === 'NotReadableError') showToast('Kamera wird bereits von einer anderen App genutzt');
+            else if (name === 'NotFoundError') showToast('Keine Kamera gefunden');
+            else showToast('Kamera-Zugriff blockiert (bei file:// speichert der Browser keine Freigabe)');
+          }
+        }
+      }
+
+      // -------------------- Clock & Burn-In Shift --------------------
+      const shortDays = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+      const fullDays = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+      const shortMonths = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+      function pad(n) { return String(n).padStart(2, '0'); }
+
+      let lastMin = -1;
+      function updateClock() {
+        const now = new Date();
+        const hh = pad(now.getHours());
+        const mm = pad(now.getMinutes());
+        const ss = pad(now.getSeconds());
+        const timeStr = hh + ':' + mm;
+
+        document.getElementById('clock-time').innerHTML = `${hh}<span class="clock-colon">:</span>${mm}`;
+        document.getElementById('clock-seconds').textContent = ss;
+        document.getElementById('clock-date').textContent =
+          (state.dashboardOpen ? fullDays[now.getDay()] : shortDays[now.getDay()]) +
+          ', ' + now.getDate() + '. ' + shortMonths[now.getMonth()];
+
+        if (now.getMinutes() !== lastMin) {
+          lastMin = now.getMinutes();
+          syncNightSleepSchedule();
+      syncAndroidFiveAmWake();
+      syncAndroidAlarm();
+          if (!state.dashboardOpen) {
+            const dx = Math.floor(Math.random() * 5) - 2;
+            const dy = Math.floor(Math.random() * 5) - 2;
+            document.getElementById('clock-digits-row').style.transform = `translate(${dx}px, ${dy}px)`;
+          }
+        }
+
+        // Alarm check
+        const alarmStr = pad(state.alarmHour) + ':' + pad(state.alarmMinute);
+        const minKey = now.toDateString() + ' ' + timeStr;
+        if (state.alarmEnabled && !state.alarmRinging) {
+          if (timeStr === alarmStr && state.alarmTriggeredKey !== minKey) {
+            state.alarmTriggeredKey = minKey;
+            triggerAlarm(timeStr);
+          } else if (state.snoozeUntil && Date.now() >= state.snoozeUntil) {
+            state.snoozeUntil = null;
+            triggerAlarm(timeStr);
+          }
+        }
+      }
+
+      // -------------------- Dashboard Open / Close / 30s Timer --------------------
+      let dashTimer = null;
+      function updateCountdownUI() {
+        document.getElementById('dash-countdown-label').textContent = state.countdown + 's';
+        document.getElementById('countdown-fill').style.width = ((state.countdown / 30) * 100) + '%';
+      }
+
+      function openDashboard() {
+        state.dashboardOpen = true;
+        state.countdown = 30;
+        stage.classList.add('dashboard-open');
+        updateClock();
+        updateCountdownUI();
+        startWeatherFX();
+        clearInterval(dashTimer);
+        dashTimer = setInterval(() => {
+          if (state.settingsOpen) return; // pause countdown while adjusting settings
+          state.countdown -= 1;
+          if (state.countdown <= 0) {
+            closeDashboard();
+          } else {
+            updateCountdownUI();
+          }
+        }, 1000);
+        // If user hasn't granted camera yet and mode is camera, try starting on tap gesture
+        if (state.mode === 'camera' && !state.camActive) {
+          startCamera(true);
+        }
+      }
+
+      function closeDashboard() {
+        state.dashboardOpen = false;
+        clearInterval(dashTimer);
+        dashTimer = null;
+        stage.classList.remove('dashboard-open');
+        updateClock();
+        stopWeatherFX();
+        if (isDeepNightWindow() && state.sleepState !== 'blackout') {
+          enterPeek();
+        }
+      }
+
+      function resetDashTimer() {
+        if (!state.dashboardOpen) return;
+        state.countdown = 30;
+        updateCountdownUI();
+      }
+
+      // -------------------- Auto Wake Lock & Deep-Night Sleep (00:00-05:00) --------------------
+      let peekTimer = null;
+
+      function isDeepNightWindow() {
+        if (state.testSleepMode) return true;
+        if (!state.nightSleepEnabled) return false;
+        const h = new Date().getHours();
+        return h >= 0 && h < 5;
+      }
+
+      async function requestWakeLock() {
+        if (hasAndroid) {
+          try { window.AndroidBridge.setKeepScreenOn(state.autoWakeEnabled); } catch (e) {}
+          document.getElementById('wakelock-label').textContent = state.autoWakeEnabled ? 'Aktiv (App)' : 'Aus';
+          return;
+        }
+        if (!state.autoWakeEnabled || !('wakeLock' in navigator)) return;
+        if (state.wakeLock) return;
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          document.getElementById('wakelock-label').textContent = 'Aktiv';
+          state.wakeLock.addEventListener('release', () => {
+            state.wakeLock = null;
+            if (state.sleepState === 'blackout') {
+              document.getElementById('wakelock-label').textContent = 'Nacht-Aus';
+            } else {
+              document.getElementById('wakelock-label').textContent = state.autoWakeEnabled ? 'Auto' : 'Aus';
+            }
+          });
+        } catch (e) {}
+      }
+
+      async function releaseWakeLock() {
+        if (hasAndroid) {
+          try { window.AndroidBridge.setKeepScreenOn(false); } catch (e) {}
+        }
+        if (state.wakeLock) {
+          try { await state.wakeLock.release(); } catch (e) {}
+          state.wakeLock = null;
+        }
+        document.getElementById('wakelock-label').textContent = state.sleepState === 'blackout' ? 'Nacht-Aus' : 'Aus';
+      }
+
+      function enterBlackout() {
+        clearTimeout(peekTimer);
+        peekTimer = null;
+        state.sleepState = 'blackout';
+        if (state.dashboardOpen) closeDashboard();
+        stage.classList.add('sleep-blackout');
+        document.getElementById('idle-hint').textContent = 'Tippen für Uhrzeit';
+        if (hasAndroid) {
+          // Native app: truly turn LCD screen off to save maximum battery! Native AlarmManager wakes at 05:00 & on alarm.
+          try { window.AndroidBridge.setKeepScreenOn(false); } catch (e) {}
+          syncAndroidFiveAmWake();
+          syncAndroidAlarm();
+          releaseWakeLock();
+        } else {
+          // Browser fallback: keep Wake Lock active so browser doesn't freeze
+          requestWakeLock();
+        }
+        // Pause camera sampling during deep night blackout to save battery
+        if (camTimer) { clearInterval(camTimer); camTimer = null; }
+      }
+
+      function enterPeek() {
+        clearTimeout(peekTimer);
+        state.sleepState = 'peek';
+        stage.classList.remove('sleep-blackout');
+        document.getElementById('idle-hint').textContent = 'Nochmal tippen für Dashboard • Aus in 1 Min.';
+        requestWakeLock();
+        if (state.mode === 'camera' && state.camActive && !camTimer) {
+          sampleCamera();
+          camTimer = setInterval(sampleCamera, 3000);
+        }
+        peekTimer = setTimeout(() => {
+          if (!state.dashboardOpen && !state.settingsOpen && isDeepNightWindow()) {
+            enterBlackout();
+          }
+        }, 60000);
+      }
+
+      function exitSleepMode() {
+        clearTimeout(peekTimer);
+        peekTimer = null;
+        state.sleepState = 'awake';
+        state.testSleepMode = false;
+        stage.classList.remove('sleep-blackout');
+        document.getElementById('idle-hint').textContent = 'Tippen für Dashboard';
+        requestWakeLock();
+        if (state.mode === 'camera' && state.camActive && !camTimer) {
+          camTimer = setInterval(sampleCamera, 3000);
+        }
+      }
+
+      function syncNightSleepSchedule() {
+        if (state.alarmRinging) {
+          if (state.sleepState === 'blackout') exitSleepMode();
+          return;
+        }
+        if (isDeepNightWindow()) {
+          if (state.sleepState === 'awake' && !state.dashboardOpen && !state.settingsOpen) {
+            enterBlackout();
+          }
+        } else {
+          if (state.sleepState !== 'awake') {
+            exitSleepMode();
+          } else {
+            requestWakeLock();
+          }
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          if (state.sleepState !== 'blackout') requestWakeLock();
+        }
+      });
+
+      document.getElementById('idle-tap-layer').addEventListener('click', () => {
+        if (isDeepNightWindow()) {
+          if (state.sleepState === 'blackout') {
+            // 1st tap: wake clock for 1 minute
+            enterPeek();
+            return;
+          }
+          if (state.sleepState === 'peek') {
+            // 2nd tap: open full dashboard
+            clearTimeout(peekTimer);
+            openDashboard();
+            return;
+          }
+        }
+        requestWakeLock();
+        openDashboard();
+      });
+
+      document.getElementById('btn-close-dash').addEventListener('click', closeDashboard);
+      ['click', 'touchstart', 'input'].forEach((ev) => {
+        document.getElementById('dashboard-layer').addEventListener(ev, resetDashTimer, { passive: true });
+      });
+
+      // -------------------- Atmospheric Weather Canvas FX (Rain on Glass, Clouds, Sun, Snow) --------------------
+      const fxCanvas = document.getElementById('weather-fx-canvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let fxRaf = null;
+      let particles = [];
+      let glassDrops = [];
+
+      function resizeFxCanvas() {
+        fxCanvas.width = fxCanvas.clientWidth || window.innerWidth;
+        fxCanvas.height = fxCanvas.clientHeight || window.innerHeight;
+      }
+
+      function initWeatherParticles(type) {
+        resizeFxCanvas();
+        const w = fxCanvas.width;
+        const h = fxCanvas.height;
+        particles = [];
+        glassDrops = [];
+
+        if (type === 'rain' || type === 'storm') {
+          for (let i = 0; i < 85; i++) {
+            particles.push({
+              x: Math.random() * w,
+              y: Math.random() * h,
+              len: 14 + Math.random() * 18,
+              speed: 9 + Math.random() * 8,
+              alpha: 0.15 + Math.random() * 0.25
+            });
+          }
+          // Realistic water droplets sticking and slowly sliding down glass!
+          for (let i = 0; i < 42; i++) {
+            glassDrops.push({
+              x: Math.random() * w,
+              y: Math.random() * h,
+              r: 2 + Math.random() * 4.5,
+              vy: Math.random() < 0.35 ? 0.35 + Math.random() * 0.9 : 0,
+              alpha: 0.25 + Math.random() * 0.45
+            });
+          }
+        } else if (type === 'cloudy') {
+          // 3 parallax depth layers of multi-puff volumetric clouds
+          const layerConfigs = [
+            { count: 4, yMin: 0.06, yMax: 0.34, scaleMin: 0.85, scaleMax: 1.25, speedMin: 0.07, speedMax: 0.13, alpha: 0.14, light: [215, 218, 224], shadow: [72, 75, 82] },
+            { count: 5, yMin: 0.16, yMax: 0.52, scaleMin: 1.0, scaleMax: 1.55, speedMin: 0.14, speedMax: 0.24, alpha: 0.20, light: [230, 232, 238], shadow: [58, 60, 66] },
+            { count: 3, yMin: 0.38, yMax: 0.72, scaleMin: 1.2, scaleMax: 1.75, speedMin: 0.24, speedMax: 0.38, alpha: 0.16, light: [195, 198, 204], shadow: [40, 42, 46] }
+          ];
+          layerConfigs.forEach((cfg) => {
+            for (let i = 0; i < cfg.count; i++) {
+              const scale = cfg.scaleMin + Math.random() * (cfg.scaleMax - cfg.scaleMin);
+              const baseW = 110 * scale;
+              const puffs = [
+                { ox: -0.95 * baseW, oy: 0.18 * baseW, r: 0.42 * baseW, lit: 0.65 },
+                { ox: -0.52 * baseW, oy: -0.04 * baseW, r: 0.58 * baseW, lit: 0.92 },
+                { ox: 0.02 * baseW, oy: -0.22 * baseW, r: 0.70 * baseW, lit: 1.0 },
+                { ox: 0.55 * baseW, oy: -0.06 * baseW, r: 0.56 * baseW, lit: 0.88 },
+                { ox: 0.98 * baseW, oy: 0.16 * baseW, r: 0.40 * baseW, lit: 0.62 },
+                { ox: -0.25 * baseW, oy: 0.24 * baseW, r: 0.52 * baseW, lit: 0.45 },
+                { ox: 0.30 * baseW, oy: 0.24 * baseW, r: 0.50 * baseW, lit: 0.42 }
+              ];
+              particles.push({
+                x: (i / cfg.count) * (w + 460) - 230 + (Math.random() * 140 - 70),
+                y: h * (cfg.yMin + Math.random() * (cfg.yMax - cfg.yMin)),
+                span: baseW * 1.65,
+                speed: cfg.speedMin + Math.random() * (cfg.speedMax - cfg.speedMin),
+                alpha: cfg.alpha,
+                light: cfg.light,
+                shadow: cfg.shadow,
+                puffs
+              });
+            }
+          });
+        } else if (type === 'snow') {
+          for (let i = 0; i < 65; i++) {
+            particles.push({
+              x: Math.random() * w,
+              y: Math.random() * h,
+              r: 1.5 + Math.random() * 3,
+              vy: 0.7 + Math.random() * 1.4,
+              vx: -0.4 + Math.random() * 0.8,
+              alpha: 0.35 + Math.random() * 0.45
+            });
+          }
+        } else if (type === 'clear') {
+          for (let i = 0; i < 24; i++) {
+            particles.push({
+              x: Math.random() * w,
+              y: Math.random() * h * 0.7,
+              r: 1 + Math.random() * 2,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+
+      function drawWeatherFrame() {
+        const w = fxCanvas.width;
+        const h = fxCanvas.height;
+        fxCtx.clearRect(0, 0, w, h);
+
+        if (state.wxType === 'rain' || state.wxType === 'storm') {
+          fxCtx.lineWidth = 1.2;
+          particles.forEach((p) => {
+            fxCtx.strokeStyle = `rgba(186, 230, 253, ${p.alpha})`;
+            fxCtx.beginPath();
+            fxCtx.moveTo(p.x, p.y);
+            fxCtx.lineTo(p.x - 2.5, p.y + p.len);
+            fxCtx.stroke();
+            p.y += p.speed;
+            p.x -= 1.2;
+            if (p.y > h) { p.y = -p.len; p.x = Math.random() * (w + 60); }
+          });
+
+          // Glass droplets with bright specular highlight
+          glassDrops.forEach((d) => {
+            fxCtx.beginPath();
+            fxCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            fxCtx.fillStyle = `rgba(224, 242, 254, ${d.alpha * 0.35})`;
+            fxCtx.fill();
+            fxCtx.strokeStyle = `rgba(255, 255, 255, ${d.alpha * 0.65})`;
+            fxCtx.lineWidth = 0.8;
+            fxCtx.stroke();
+            // Highlight dot
+            fxCtx.beginPath();
+            fxCtx.arc(d.x - d.r * 0.3, d.y - d.r * 0.3, d.r * 0.25, 0, Math.PI * 2);
+            fxCtx.fillStyle = `rgba(255, 255, 255, ${d.alpha * 0.9})`;
+            fxCtx.fill();
+
+            if (d.vy > 0) {
+              d.y += d.vy;
+              if (d.y > h + 10) { d.y = -10; d.x = Math.random() * w; }
+            }
+          });
+        } else if (state.wxType === 'cloudy') {
+          particles.forEach((c) => {
+            // Soft underside shadow pass for depth
+            c.puffs.forEach((p) => {
+              const px = c.x + p.ox;
+              const py = c.y + p.oy + p.r * 0.16;
+              const sh = fxCtx.createRadialGradient(px, py, p.r * 0.08, px, py, p.r * 1.05);
+              sh.addColorStop(0, `rgba(${c.shadow[0]}, ${c.shadow[1]}, ${c.shadow[2]}, ${c.alpha * 0.72})`);
+              sh.addColorStop(0.55, `rgba(${c.shadow[0]}, ${c.shadow[1]}, ${c.shadow[2]}, ${c.alpha * 0.30})`);
+              sh.addColorStop(1, `rgba(${c.shadow[0]}, ${c.shadow[1]}, ${c.shadow[2]}, 0)`);
+              fxCtx.fillStyle = sh;
+              fxCtx.beginPath();
+              fxCtx.arc(px, py, p.r * 1.05, 0, Math.PI * 2);
+              fxCtx.fill();
+            });
+            // Lit fluffy top pass with silver-white rim
+            c.puffs.forEach((p) => {
+              const px = c.x + p.ox;
+              const py = c.y + p.oy;
+              const lg = fxCtx.createRadialGradient(
+                px - p.r * 0.22,
+                py - p.r * 0.28,
+                p.r * 0.05,
+                px,
+                py,
+                p.r
+              );
+              const a = c.alpha * p.lit;
+              lg.addColorStop(0, `rgba(${c.light[0]}, ${c.light[1]}, ${c.light[2]}, ${a})`);
+              lg.addColorStop(0.45, `rgba(${c.light[0]}, ${c.light[1]}, ${c.light[2]}, ${a * 0.48})`);
+              lg.addColorStop(0.78, `rgba(${c.shadow[0]}, ${c.shadow[1]}, ${c.shadow[2]}, ${a * 0.14})`);
+              lg.addColorStop(1, `rgba(${c.shadow[0]}, ${c.shadow[1]}, ${c.shadow[2]}, 0)`);
+              fxCtx.fillStyle = lg;
+              fxCtx.beginPath();
+              fxCtx.arc(px, py, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            });
+            c.x += c.speed;
+            if (c.x - c.span > w + 40) c.x = -c.span - 40;
+          });
+        } else if (state.wxType === 'snow') {
+          particles.forEach((s) => {
+            fxCtx.beginPath();
+            fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            fxCtx.fillStyle = `rgba(241, 245, 249, ${s.alpha})`;
+            fxCtx.fill();
+            s.y += s.vy;
+            s.x += s.vx;
+            if (s.y > h) { s.y = -5; s.x = Math.random() * w; }
+          });
+        } else if (state.wxType === 'clear') {
+          const t = Date.now() * 0.002;
+          particles.forEach((s) => {
+            const a = 0.2 + 0.35 * Math.sin(t + s.phase);
+            fxCtx.beginPath();
+            fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            fxCtx.fillStyle = `rgba(253, 224, 71, ${a})`;
+            fxCtx.fill();
+          });
+        }
+
+        if (state.dashboardOpen) {
+          fxRaf = requestAnimationFrame(drawWeatherFrame);
+        }
+      }
+
+      function applyWeatherVisuals(type) {
+        state.wxType = type;
+        const bd = document.getElementById('weather-backdrop');
+        bd.className = 'wx-' + type;
+
+        const iconBox = document.getElementById('dash-weather-icon');
+        if (type === 'rain' || type === 'storm') {
+          iconBox.innerHTML = `<svg width="68" height="68" viewBox="0 0 64 64"><defs><linearGradient id="cG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs><path d="M18 40h28a11 11 0 0 0 2-21.8A15 15 0 0 0 19 20a10 10 0 0 0-1 20z" fill="url(#cG)"/><g stroke="#38bdf8" stroke-width="3" stroke-linecap="round"><line x1="22" y1="46" x2="19" y2="54"/><line x1="33" y1="46" x2="30" y2="55"/><line x1="44" y1="46" x2="41" y2="54"/></g></svg>`;
+        } else if (type === 'cloudy') {
+          iconBox.innerHTML = `<svg width="72" height="64" viewBox="0 0 72 64"><defs><radialGradient id="cloud3d" cx="38%" cy="28%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="65%" stop-color="#e4e7ec"/><stop offset="100%" stop-color="#9ca3af"/></radialGradient></defs><path d="M18 48h35a13 13 0 0 0 2.4-25.8A17.5 17.5 0 0 0 21.5 23.5 12 12 0 0 0 18 48z" fill="url(#cloud3d)"/></svg>`;
+        } else if (type === 'snow') {
+          iconBox.innerHTML = `<svg width="68" height="68" viewBox="0 0 64 64"><defs><linearGradient id="cS" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient></defs><path d="M18 40h28a11 11 0 0 0 2-21.8A15 15 0 0 0 19 20a10 10 0 0 0-1 20z" fill="url(#cS)"/><g fill="#e0f2fe"><circle cx="22" cy="49" r="2.6"/><circle cx="33" cy="52" r="2.6"/><circle cx="44" cy="49" r="2.6"/></g></svg>`;
+        } else {
+          iconBox.innerHTML = `<svg width="66" height="66" viewBox="0 0 64 64"><defs><radialGradient id="sun3d" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fef08a"/><stop offset="60%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f59e0b"/></radialGradient></defs><circle cx="32" cy="32" r="18" fill="url(#sun3d)"/></svg>`;
+        }
+
+        if (state.dashboardOpen) {
+          initWeatherParticles(type);
+        }
+      }
+
+      function startWeatherFX() {
+        cancelAnimationFrame(fxRaf);
+        initWeatherParticles(state.wxType);
+        drawWeatherFrame();
+      }
+
+      function stopWeatherFX() {
+        cancelAnimationFrame(fxRaf);
+        fxRaf = null;
+      }
+
+      // -------------------- Open-Meteo Weather Fetch --------------------
+      function wmoInfo(code) {
+        if (code === 0) return { desc: 'Klar & Sonnig', type: 'clear' };
+        if (code <= 3) return { desc: code <= 2 ? 'Leicht bewölkt' : 'Bewölkt', type: 'cloudy' };
+        if (code <= 48) return { desc: 'Nebelig', type: 'cloudy' };
+        if (code <= 67 || (code >= 80 && code <= 82)) return { desc: 'Regen', type: 'rain' };
+        if (code <= 77 || (code >= 85 && code <= 86)) return { desc: 'Schneefall', type: 'snow' };
+        if (code >= 95) return { desc: 'Gewitter', type: 'storm' };
+        return { desc: 'Bewölkt', type: 'cloudy' };
+      }
+
+      function renderWeatherData(w) {
+        if (!w) return;
+        const info = wmoInfo(w.code);
+        document.getElementById('dash-weather-city').textContent = state.city;
+        document.getElementById('dash-weather-temp').textContent = Math.round(w.temp) + '°';
+        document.getElementById('dash-weather-desc').textContent = info.desc;
+        document.getElementById('dash-weather-minmax').textContent = `H: ${Math.round(w.max)}°  T: ${Math.round(w.min)}°`;
+        document.getElementById('dash-weather-wind').textContent = `Wind: ${Math.round(w.wind)} km/h`;
+        applyWeatherVisuals(info.type);
+      }
+
+      async function fetchWeather(lat, lon, force = false) {
+        if (!force && state.weather && Date.now() - state.weather.ts < 30 * 60 * 1000) {
+          renderWeatherData(state.weather);
+          return;
+        }
+        try {
+          const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+          const json = await res.json();
+          const payload = {
+            ts: Date.now(),
+            temp: json.current.temperature_2m,
+            code: json.current.weather_code,
+            wind: json.current.wind_speed_10m,
+            max: json.daily.temperature_2m_max[0],
+            min: json.daily.temperature_2m_min[0]
+          };
+          state.weather = payload;
+          save('weather', payload);
+          renderWeatherData(payload);
+        } catch (e) {
+          document.getElementById('dash-weather-desc').textContent = 'Offline';
+          applyWeatherVisuals('cloudy');
+        }
+      }
+
+      // -------------------- iOS Scroll Wheel Picker --------------------
+      function buildWheel(el, maxVal, currentVal, onChange) {
+        el.innerHTML = '';
+        for (let i = 0; i <= maxVal; i++) {
+          const item = document.createElement('div');
+          item.className = 'ios-wheel-item' + (i === currentVal ? ' selected' : '');
+          item.textContent = pad(i);
+          item.dataset.val = i;
+          item.addEventListener('click', () => {
+            el.scrollTo({ top: i * 42, behavior: 'smooth' });
+          });
+          el.appendChild(item);
+        }
+        el.scrollTop = currentVal * 42;
+
+        let scrollEndTimer = null;
+        el.addEventListener('scroll', () => {
+          const idx = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / 42)));
+          el.querySelectorAll('.ios-wheel-item').forEach((node, n) => {
+            node.classList.toggle('selected', n === idx);
+          });
+          clearTimeout(scrollEndTimer);
+          scrollEndTimer = setTimeout(() => {
+            onChange(idx);
+          }, 80);
+        });
+      }
+
+      // -------------------- Custom Ringtone IndexedDB Storage --------------------
+      const CUSTOM_DB = 'nuhr_audio_db';
+      const CUSTOM_STORE = 'tones';
+
+      function openToneDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(CUSTOM_DB, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(CUSTOM_STORE)) {
+              req.result.createObjectStore(CUSTOM_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveCustomToneBlob(blob, name) {
+        try {
+          const db = await openToneDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(CUSTOM_STORE, 'readwrite');
+            tx.objectStore(CUSTOM_STORE).put({ blob, name }, 'ringtone');
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
+
+      async function loadCustomToneBlob() {
+        try {
+          const db = await openToneDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(CUSTOM_STORE, 'readonly');
+            const req = tx.objectStore(CUSTOM_STORE).get('ringtone');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) { return null; }
+      }
+
+      async function clearCustomToneBlob() {
+        try {
+          const db = await openToneDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(CUSTOM_STORE, 'readwrite');
+            tx.objectStore(CUSTOM_STORE).delete('ringtone');
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
+
+      function updateCustomToneUI() {
+        const nameEl = document.getElementById('custom-tone-name');
+        const clearBtn = document.getElementById('btn-clear-tone');
+        if (state.customToneUrl && state.customToneName) {
+          nameEl.textContent = state.customToneName;
+          clearBtn.classList.remove('hidden');
+        } else {
+          nameEl.textContent = 'Keine Datei gewählt';
+          clearBtn.classList.add('hidden');
+        }
+      }
+
+      // -------------------- Web Audio & Custom Audio Alarm Engine --------------------
+      let audioCtx = null;
+      let ringTimer = null;
+      let customAudioEl = null;
+      let testStopTimer = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function stopCustomAudio() {
+        clearTimeout(testStopTimer);
+        if (customAudioEl) {
+          try { customAudioEl.pause(); customAudioEl.currentTime = 0; } catch (e) {}
+        }
+      }
+
+      function playTone(type, volNorm, loopCustom = false) {
+        if (type === 'custom' && state.customToneUrl) {
+          stopCustomAudio();
+          if (!customAudioEl) customAudioEl = new Audio();
+          customAudioEl.src = state.customToneUrl;
+          customAudioEl.loop = loopCustom;
+          customAudioEl.volume = Math.max(0.05, Math.min(1, volNorm));
+          customAudioEl.play().catch(() => showToast('Ton konnte nicht abgespielt werden'));
+          if (!loopCustom) {
+            testStopTimer = setTimeout(stopCustomAudio, 6000);
+          }
+          return;
+        }
+
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const vol = Math.max(0.05, Math.min(0.8, volNorm));
+
+        function note(freq, start, dur, wave = 'sine') {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = wave;
+          o.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(0.001, start);
+          g.gain.exponentialRampToValueAtTime(vol, start + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(start);
+          o.stop(start + dur + 0.05);
+        }
+
+        if (type === 'chime') {
+          note(523.25, now, 0.45); note(659.25, now + 0.22, 0.55); note(783.99, now + 0.44, 0.75);
+        } else if (type === 'sunrise') {
+          note(329.63, now, 0.8, 'triangle'); note(440, now + 0.35, 0.8, 'triangle'); note(554.37, now + 0.7, 0.9);
+        } else if (type === 'pulse') {
+          note(587.33, now, 0.18); note(587.33, now + 0.28, 0.18); note(587.33, now + 0.56, 0.32);
+        } else {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.frequency.setValueAtTime(1450, now);
+          o.frequency.exponentialRampToValueAtTime(2400, now + 0.12);
+          o.frequency.exponentialRampToValueAtTime(1600, now + 0.22);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(vol * 0.7, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(now); o.stop(now + 0.28);
+        }
+      }
+
+      function triggerAlarm(timeStr) {
+        if (state.sleepState !== 'awake') exitSleepMode();
+        requestWakeLock();
+        state.alarmRinging = true;
+        document.getElementById('ring-time').textContent = timeStr;
+        document.getElementById('alarm-ring-overlay').classList.add('ringing');
+        const targetVol = state.alarmVolume / 100;
+        let stepVol = Math.min(0.18, targetVol);
+        clearInterval(ringTimer);
+
+        if (state.alarmTone === 'custom' && state.customToneUrl) {
+          playTone('custom', stepVol, true);
+          ringTimer = setInterval(() => {
+            stepVol = Math.min(targetVol, stepVol + 0.08);
+            if (customAudioEl) customAudioEl.volume = stepVol;
+          }, 1500);
+        } else {
+          playTone(state.alarmTone, stepVol, false);
+          ringTimer = setInterval(() => {
+            stepVol = Math.min(targetVol, stepVol + 0.08);
+            playTone(state.alarmTone, stepVol, false);
+          }, 2000);
+        }
+
+        if (state.alarmRepeat === 'once') {
+          state.alarmEnabled = false;
+          save('alarmEnabled', false);
+          updateAlarmUI();
+        }
+      }
+
+      function stopAlarm() {
+        state.alarmRinging = false;
+        state.snoozeUntil = null;
+        clearInterval(ringTimer);
+        ringTimer = null;
+        stopCustomAudio();
+        document.getElementById('alarm-ring-overlay').classList.remove('ringing');
+      }
+
+      document.getElementById('btn-stop-alarm').addEventListener('click', stopAlarm);
+      document.getElementById('btn-snooze').addEventListener('click', () => {
+        stopAlarm();
+        state.snoozeUntil = Date.now() + 5 * 60 * 1000;
+        showToast('Schlummern für 5 Min. aktiv');
+      });
+
+      function updateAlarmUI() {
+        syncAndroidAlarm();
+        const str = pad(state.alarmHour) + ':' + pad(state.alarmMinute);
+        const sw = document.getElementById('alarm-switch');
+        sw.classList.toggle('on', state.alarmEnabled);
+        sw.setAttribute('aria-checked', String(state.alarmEnabled));
+
+        const idlePill = document.getElementById('idle-alarm-pill');
+        if (state.alarmEnabled) {
+          idlePill.classList.remove('hidden');
+          document.getElementById('idle-alarm-text').textContent = str;
+          document.getElementById('dash-alarm-time').textContent = str;
+          document.getElementById('dash-alarm-repeat').textContent = state.alarmRepeat === 'daily' ? 'Täglich' : 'Einmalig';
+          const dot = document.getElementById('dash-alarm-dot');
+          if (dot) { dot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'; }
+        } else {
+          idlePill.classList.add('hidden');
+          document.getElementById('dash-alarm-time').textContent = 'Aus';
+          document.getElementById('dash-alarm-repeat').textContent = 'Tippen zum Stellen';
+          const dot = document.getElementById('dash-alarm-dot');
+          if (dot) { dot.className = 'w-2 h-2 rounded-full bg-white/30'; }
+        }
+      }
+
+      // -------------------- Settings Modal & Events --------------------
+      const settingsModal = document.getElementById('settings-modal');
+      function openSettings() {
+        state.settingsOpen = true;
+        settingsModal.classList.add('open');
+        // Refresh wheel positions cleanly
+        buildWheel(document.getElementById('wheel-hours'), 23, state.alarmHour, (h) => {
+          state.alarmHour = h; save('alarmHour', h); updateAlarmUI();
+        });
+        buildWheel(document.getElementById('wheel-minutes'), 59, state.alarmMinute, (m) => {
+          state.alarmMinute = m; save('alarmMinute', m); updateAlarmUI();
+        });
+      }
+
+      function closeSettings() {
+        state.settingsOpen = false;
+        settingsModal.classList.remove('open');
+        resetDashTimer();
+      }
+
+      document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+      document.getElementById('card-alarm-quick').addEventListener('click', openSettings);
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettings();
+      });
+
+      document.getElementById('alarm-switch').addEventListener('click', () => {
+        ensureAudio();
+        state.alarmEnabled = !state.alarmEnabled;
+        save('alarmEnabled', state.alarmEnabled);
+        updateAlarmUI();
+      });
+
+      document.getElementById('alarm-repeat-select').value = state.alarmRepeat;
+      document.getElementById('alarm-repeat-select').addEventListener('change', (e) => {
+        state.alarmRepeat = e.target.value; save('alarmRepeat', state.alarmRepeat); updateAlarmUI();
+      });
+
+      document.getElementById('alarm-tone-select').value = state.alarmTone;
+      document.getElementById('alarm-tone-select').addEventListener('change', (e) => {
+        state.alarmTone = e.target.value; save('alarmTone', state.alarmTone);
+      });
+
+      const volSlider = document.getElementById('alarm-volume-slider');
+      volSlider.value = state.alarmVolume;
+      document.getElementById('alarm-volume-val').textContent = state.alarmVolume + '%';
+      volSlider.addEventListener('input', (e) => {
+        state.alarmVolume = Number(e.target.value);
+        document.getElementById('alarm-volume-val').textContent = state.alarmVolume + '%';
+        save('alarmVolume', state.alarmVolume);
+      });
+
+      document.getElementById('btn-test-tone').addEventListener('click', () => {
+        ensureAudio();
+        if (state.alarmTone === 'custom' && !state.customToneUrl) {
+          showToast('Bitte zuerst eine Audiodatei hochladen');
+          return;
+        }
+        playTone(state.alarmTone, state.alarmVolume / 100, false);
+      });
+
+      const customToneInput = document.getElementById('custom-tone-input');
+      document.getElementById('btn-upload-tone').addEventListener('click', () => {
+        customToneInput.click();
+      });
+
+      customToneInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (state.customToneUrl) URL.revokeObjectURL(state.customToneUrl);
+        state.customToneUrl = URL.createObjectURL(file);
+        state.customToneName = file.name;
+        state.alarmTone = 'custom';
+        save('customToneName', file.name);
+        save('alarmTone', 'custom');
+        document.getElementById('alarm-tone-select').value = 'custom';
+        updateCustomToneUI();
+        await saveCustomToneBlob(file, file.name);
+        showToast('Klingelton gespeichert: ' + file.name);
+      });
+
+      document.getElementById('btn-clear-tone').addEventListener('click', async () => {
+        stopCustomAudio();
+        if (state.customToneUrl) URL.revokeObjectURL(state.customToneUrl);
+        state.customToneUrl = null;
+        state.customToneName = '';
+        save('customToneName', '');
+        if (state.alarmTone === 'custom') {
+          state.alarmTone = 'chime';
+          save('alarmTone', 'chime');
+          document.getElementById('alarm-tone-select').value = 'chime';
+        }
+        customToneInput.value = '';
+        updateCustomToneUI();
+        await clearCustomToneBlob();
+        showToast('Eigener Klingelton entfernt');
+      });
+
+      // -------------------- Dynamic PWA Manifest & Android Fullscreen Install --------------------
+      try {
+        const svgIcon = "data:image/svg+xml," + encodeURIComponent(
+          "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='#000000'/><circle cx='256' cy='256' r='165' fill='none' stroke='#cc2929' stroke-width='22'/><path d='M256 155v101l68 42' fill='none' stroke='#f8fafc' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+        );
+        const manifest = {
+          name: 'Nachttischuhr & Wecker',
+          short_name: 'Nachttischuhr',
+          display: 'fullscreen',
+          orientation: 'any',
+          background_color: '#000000',
+          theme_color: '#000000',
+          icons: [{ src: svgIcon, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+        };
+        const mLink = document.createElement('link');
+        mLink.rel = 'manifest';
+        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+        document.head.appendChild(mLink);
+      } catch (e) {}
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        document.getElementById('btn-install-pwa').textContent = 'App installieren';
+        document.getElementById('pwa-status-hint').textContent = 'Bereit zur Installation als Vollbild-App';
+      });
+
+      document.getElementById('btn-install-pwa').addEventListener('click', async () => {
+        if (state.deferredInstallPrompt) {
+          state.deferredInstallPrompt.prompt();
+          await state.deferredInstallPrompt.userChoice;
+          state.deferredInstallPrompt = null;
+        } else {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.().catch(() => {});
+          }
+          showToast('Tipp: In Chrome Menü (⋮) → „Zum Startbildschirm hinzufügen“');
+        }
+      });
+
+      document.querySelectorAll('.mode-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          save('mode', state.mode);
+          if (state.mode === 'camera') startCamera();
+          else stopCamera();
+          evaluateBrightness();
+        });
+      });
+
+      const threshSlider = document.getElementById('threshold-slider');
+      threshSlider.value = state.threshold;
+      document.getElementById('threshold-val').textContent = state.threshold;
+      threshSlider.addEventListener('input', (e) => {
+        state.threshold = Number(e.target.value);
+        document.getElementById('threshold-val').textContent = state.threshold;
+        save('threshold', state.threshold);
+        evaluateBrightness();
+      });
+
+      const dimSlider = document.getElementById('dimmer-slider');
+      dimSlider.value = state.dimmer;
+      document.getElementById('dimmer-val').textContent = state.dimmer + '%';
+      dimSlider.addEventListener('input', (e) => {
+        state.dimmer = Number(e.target.value);
+        document.getElementById('dimmer-val').textContent = state.dimmer + '%';
+        save('dimmer', state.dimmer);
+        applyColorTheme();
+      });
+
+      document.getElementById('btn-start-cam').addEventListener('click', () => {
+        state.mode = 'camera'; save('mode', 'camera'); startCamera(false);
+      });
+      document.getElementById('btn-cam-activate-quick').addEventListener('click', () => {
+        state.mode = 'camera'; save('mode', 'camera'); startCamera(false);
+      });
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => showToast('Vollbild nicht verfügbar'));
+        } else {
+          document.exitFullscreen?.();
+        }
+      });
+
+      document.getElementById('btn-wakelock').addEventListener('click', async () => {
+        if (!('wakeLock' in navigator)) { showToast('Wake Lock nicht unterstützt'); return; }
+        state.autoWakeEnabled = !state.autoWakeEnabled;
+        save('autoWakeEnabled', state.autoWakeEnabled);
+        if (state.autoWakeEnabled) {
+          await requestWakeLock();
+          showToast('Display bleibt aktiv (außer 00:00–05:00)');
+        } else {
+          await releaseWakeLock();
+          showToast('Automatisches Wachhalten deaktiviert');
+        }
+      });
+
+      const nightSleepSw = document.getElementById('nightsleep-switch');
+      function updateNightSleepUI() {
+        nightSleepSw.classList.toggle('on', state.nightSleepEnabled);
+        nightSleepSw.setAttribute('aria-checked', String(state.nightSleepEnabled));
+      }
+      updateNightSleepUI();
+      nightSleepSw.addEventListener('click', () => {
+        state.nightSleepEnabled = !state.nightSleepEnabled;
+        save('nightSleepEnabled', state.nightSleepEnabled);
+        updateNightSleepUI();
+        syncNightSleepSchedule();
+        showToast(state.nightSleepEnabled ? 'Nacht-Ruhe (00:00–05:00) aktiv' : 'Nacht-Ruhe deaktiviert');
+      });
+
+      document.getElementById('btn-test-nightsleep').addEventListener('click', () => {
+        state.testSleepMode = true;
+        closeSettings();
+        enterBlackout();
+        showToast('Nacht-Ruhe aktiv: 1× Tippen = Uhr (1 Min.), 2× Tippen = Dashboard');
+      });
+
+      document.querySelectorAll('.wx-test-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyWeatherVisuals(btn.dataset.wx);
+          showToast('Wetter-Effekt Vorschau: ' + btn.textContent);
+        });
+      });
+
+      document.getElementById('btn-city-save').addEventListener('click', async () => {
+        const q = document.getElementById('city-input').value.trim();
+        if (!q) return;
+        try {
+          const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=de&format=json`);
+          const j = await r.json();
+          if (j.results && j.results.length) {
+            const loc = j.results[0];
+            state.city = loc.name;
+            state.coords = { lat: loc.latitude, lon: loc.longitude };
+            save('city', state.city); save('coords', state.coords);
+            fetchWeather(loc.latitude, loc.longitude, true);
+            showToast('Stadt gesetzt: ' + state.city);
+          } else showToast('Stadt nicht gefunden');
+        } catch (e) { showToast('Ortsuche fehlgeschlagen'); }
+      });
+
+      document.getElementById('btn-city-gps').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          showToast('Standort wird vom Browser nicht unterstützt');
+          return;
+        }
+        showToast('Ermittle Standort…');
+        navigator.geolocation.getCurrentPosition(
+          (p) => {
+            state.city = 'Mein Standort';
+            state.coords = { lat: p.coords.latitude, lon: p.coords.longitude };
+            save('city', state.city); save('coords', state.coords);
+            fetchWeather(p.coords.latitude, p.coords.longitude, true);
+            showToast('Standort aktualisiert');
+          },
+          (err) => {
+            if (err && err.code === 1) showToast('Standort blockiert (Browser- oder Windows/Mac-Freigabe prüfen)');
+            else if (err && err.code === 2) showToast('Standort am Laptop nicht ermittelbar — bitte Stadt eintippen');
+            else showToast('Standort-Zeitüberschreitung — bitte Stadt eintippen');
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
+      });
+
+      // Events / Calendar
+      function getKW(d) {
+        const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        const dayNum = date.getUTCDay() || 7;
+        date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+        return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+      }
+
+      function renderEvents() {
+        const nowEv = new Date();
+        document.getElementById('dash-kw').textContent = 'KW ' + getKW(nowEv);
+        const wdEl = document.getElementById('dash-cal-weekday');
+        const dyEl = document.getElementById('dash-cal-day');
+        if (wdEl) wdEl.textContent = shortDays[nowEv.getDay()].toUpperCase();
+        if (dyEl) dyEl.textContent = String(nowEv.getDate());
+        const preview = document.getElementById('dash-events-preview');
+        const modalList = document.getElementById('modal-events-list');
+        preview.innerHTML = '';
+        modalList.innerHTML = '';
+
+        const sorted = state.events.slice().sort((a, b) => a.time.localeCompare(b.time));
+        if (sorted.length === 0) {
+          preview.innerHTML = '<div class="text-slate-400 italic">Keine Termine heute</div>';
+          return;
+        }
+        sorted.slice(0, 2).forEach((ev) => {
+          const row = document.createElement('div');
+          row.className = 'truncate';
+          row.innerHTML = `<span class="text-emerald-300 tabular-nums font-medium">${ev.time}</span> ${ev.title.replace(/</g, '&lt;')}`;
+          preview.appendChild(row);
+        });
+        sorted.forEach((ev) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between bg-[#0d0e12] px-2.5 py-1.5 rounded-lg';
+          li.innerHTML = `<span><strong class="text-emerald-300 tabular-nums">${ev.time}</strong> ${ev.title.replace(/</g, '&lt;')}</span>`;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.className = 'text-slate-400 hover:text-white px-1 bg-transparent border-0 cursor-pointer';
+          del.addEventListener('click', () => {
+            state.events = state.events.filter((x) => x.id !== ev.id);
+            save('events', state.events);
+            renderEvents();
+          });
+          li.appendChild(del);
+          modalList.appendChild(li);
+        });
+      }
+
+      document.getElementById('event-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = document.getElementById('event-title').value.trim();
+        if (!t) return;
+        state.events.push({ id: Date.now(), time: document.getElementById('event-time').value || '09:00', title: t });
+        save('events', state.events);
+        document.getElementById('event-title').value = '';
+        renderEvents();
+      });
+
+      // Battery
+      if (navigator.getBattery) {
+        navigator.getBattery().then((b) => {
+          const upd = () => {
+            const pct = Math.round(b.level * 100);
+            document.getElementById('dash-battery-status').textContent = `Akku ${pct}%${b.charging ? ' ⚡' : ''}`;
+          };
+          upd();
+          b.addEventListener('levelchange', upd);
+          b.addEventListener('chargingchange', upd);
+        }).catch(() => {});
+      }
+
+      // -------------------- Init --------------------
+      updateClock();
+      setInterval(updateClock, 1000);
+      updateAlarmUI();
+      updateCustomToneUI();
+      loadCustomToneBlob().then((rec) => {
+        if (rec && rec.blob) {
+          state.customToneUrl = URL.createObjectURL(rec.blob);
+          state.customToneName = rec.name || state.customToneName || 'Eigener Klingelton';
+          updateCustomToneUI();
+        }
+      });
+      renderEvents();
+      evaluateBrightness();
+      fetchWeather(state.coords.lat, state.coords.lon, false);
+      if (state.mode === 'camera') startCamera(true);
+      syncNightSleepSchedule();
+    })();
+  </script>
+</body>
+</html>

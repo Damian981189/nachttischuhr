@@ -1,0 +1,25 @@
+NACHTTISCHUHR ANDROID-APP – ANLEITUNG
+======================================
+
+Warum diese App?
+- Zwischen 00:00 und 05:00 Uhr schaltet die App das LCD-Display wirklich komplett aus (spart maximal Akku!).
+- Über den echten Android-AlarmManager weckt die App das Handy um 05:00 Uhr UND zur eingestellten Weckzeit selbstständig aus dem Tiefschlaf wieder auf.
+- Kamera-Lichtsensor, GPS und eigener Klingelton funktionieren direkt ohne HTTPS/Browser-Sperren.
+
+WEG 1 (Am einfachsten – ohne Android Studio installieren):
+1. Erstelle ein kostenloses Konto auf https://github.com und klicke auf "New repository".
+2. Lade alle Dateien aus dieser ZIP-Datei (inklusive dem Ordner ".github") in das Repository hoch.
+3. Klicke oben im Repository auf den Tab "Actions" -> "Build Android APK" -> "Run workflow".
+4. Nach ca. 2-3 Minuten erscheint unten unter "Artifacts" die fertige Datei "nachttischuhr-apk" (enthält "app-debug.apk").
+5. Lade die "app-debug.apk" herunter, kopiere sie per USB auf dein Nokia 3.4 und tippe sie dort an zum Installieren ("Unbekannte Apps zulassen" aktivieren).
+
+WEG 2 (Direkt am Laptop mit Android Studio):
+1. Installiere Android Studio (https://developer.android.com/studio).
+2. Öffne diesen entpackten Ordner in Android Studio.
+3. Aktiviere am Nokia 3.4 "USB-Debugging" und schließe es per USB an.
+4. Klicke oben auf den grünen Play-Button (oder Build -> Build APK(s)).
+
+WICHTIGER TIPP AM NOKIA 3.4:
+Gehe nach der Installation auf dem Nokia unter:
+Einstellungen -> Apps -> Nachttischuhr -> Akku -> "Nicht eingeschränkt" (Akku-Optimierung deaktivieren),
+damit Android die App nachts nicht im Hintergrund beendet.
